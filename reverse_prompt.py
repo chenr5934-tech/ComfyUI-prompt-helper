@@ -496,8 +496,19 @@ def _ensure_model():
                and os.path.exists(shared_tags):
                 model_path, tags_path = shared_model, shared_tags
             else:
-                # 否则下载到 ComfyUI 共享目录
-                model_path, tags_path = shared_model, shared_tags
+                # ComfyUI 共享目录没有模型，检查插件内部是否已有完整模型
+                if os.path.exists(model_path) and os.path.getsize(model_path) > 200 * 1024 * 1024:
+                    # 插件内部已有，移动到共享目录（避免重复下载）
+                    print(f"[ReversePrompt] Moving existing model from plugin to {shared_dir}")
+                    os.makedirs(shared_dir, exist_ok=True)
+                    import shutil
+                    shutil.move(model_path, shared_model)
+                    if os.path.exists(tags_path):
+                        shutil.move(tags_path, shared_tags)
+                    model_path, tags_path = shared_model, shared_tags
+                else:
+                    # 都没有，下载到 ComfyUI 共享目录
+                    model_path, tags_path = shared_model, shared_tags
 
     model_dir = os.path.dirname(model_path) if model_path else MODEL_DIR
     os.makedirs(model_dir, exist_ok=True)
