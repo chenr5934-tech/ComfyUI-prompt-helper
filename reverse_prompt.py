@@ -34,6 +34,7 @@ def set_model_paths(model_path, tags_path):
 def _find_comfyui_wd14_model():
     """在 ComfyUI 目录树中搜索已有的 WD14 模型文件。
     返回 (model_path, tags_path) 或 (None, None)。
+    搜索策略: 精准路径 → custom_nodes 递归 → models 递归 → 找不到自动下载。
     """
     # 从当前文件位置向上查找 ComfyUI 根目录
     current = os.path.dirname(os.path.abspath(__file__))
@@ -49,27 +50,51 @@ def _find_comfyui_wd14_model():
     if not comfy_root:
         return None, None
 
-    # ComfyUI 中常见的 WD14 模型位置
-    search_dirs = [
-        # ComfyUI 内置模型目录
+    def _find_model_in_dir(search_dir):
+        """在指定目录及其子目录中递归查找 WD14 模型 (model.onnx >= 200MB + selected_tags.csv)"""
+        if not os.path.isdir(search_dir):
+            return None, None
+        for root, dirs, files in os.walk(search_dir, followlinks=True):
+            if 'model.onnx' in files and 'selected_tags.csv' in files:
+                model = os.path.join(root, 'model.onnx')
+                tags = os.path.join(root, 'selected_tags.csv')
+                try:
+                    if os.path.getsize(model) > 200 * 1024 * 1024:
+                        print(f"[ReversePrompt] Found WD14 model: {root}")
+                        return model, tags
+                except OSError:
+                    continue
+        return None, None
+
+    # 阶段1: 精准搜索（先检查最常见位置，速度快）
+    precise_dirs = [
         os.path.join(comfy_root, 'models', 'wd14_tagger'),
         os.path.join(comfy_root, 'models', 'tagger'),
-        os.path.join(comfy_root, 'models'),
-        # 常见 custom nodes
-        os.path.join(comfy_root, 'custom_nodes', 'ComfyUI-WD14-Tagger', 'models'),
-        os.path.join(comfy_root, 'custom_nodes', 'comfyui-wd14-tagger', 'models'),
-        # 用户可能的自定义路径
         os.path.join(comfy_root, 'models', 'WD14'),
         os.path.join(comfy_root, 'models', 'SmilingWolf'),
     ]
-
-    for d in search_dirs:
+    for d in precise_dirs:
         model = os.path.join(d, 'model.onnx')
         tags = os.path.join(d, 'selected_tags.csv')
-        if os.path.exists(model) and os.path.getsize(model) > 200 * 1024 * 1024 \
-           and os.path.exists(tags):
-            print(f"[ReversePrompt] Found WD14 model in ComfyUI: {d}")
-            return model, tags
+        try:
+            if os.path.exists(model) and os.path.getsize(model) > 200 * 1024 * 1024 \
+               and os.path.exists(tags):
+                print(f"[ReversePrompt] Found WD14 model in ComfyUI: {d}")
+                return model, tags
+        except OSError:
+            continue
+
+    # 阶段2: custom_nodes 递归搜索（覆盖 comfyui-WD14-Tagger 等插件）
+    custom_nodes_dir = os.path.join(comfy_root, 'custom_nodes')
+    m, t = _find_model_in_dir(custom_nodes_dir)
+    if m:
+        return m, t
+
+    # 阶段3: models 目录递归搜索（兜底）
+    models_dir = os.path.join(comfy_root, 'models')
+    m, t = _find_model_in_dir(models_dir)
+    if m:
+        return m, t
 
     return None, None
 
@@ -444,8 +469,36 @@ _general_indexes = None
 
 
 def _ensure_model():
-    """确保模型文件存在且完整，不存在或损坏则下载。"""
+    """确保模型文件存在且完整，不存在或损坏则下载。
+    下载优先级: ComfyUI models/wd14_tagger/ > 插件内置 models/eva02/
+    这样模型可以被其他插件复用，且不会因重装插件而丢失。
+    """
     model_path, tags_path = _get_model_paths()
+
+    # 如果默认路径指向插件内部（没有在 ComfyUI 中找到模型），
+    # 尝试将下载目标改为 ComfyUI 的 models/wd14_tagger/ 目录
+    if model_path == MODEL_PATH:
+        comfy_root = None
+        current = os.path.dirname(os.path.abspath(__file__))
+        for _ in range(6):
+            parent = os.path.dirname(current)
+            if os.path.exists(os.path.join(parent, 'main.py')) and \
+               os.path.exists(os.path.join(parent, 'nodes.py')):
+                comfy_root = parent
+                break
+            current = parent
+        if comfy_root:
+            shared_dir = os.path.join(comfy_root, 'models', 'wd14_tagger')
+            shared_model = os.path.join(shared_dir, 'model.onnx')
+            shared_tags = os.path.join(shared_dir, 'selected_tags.csv')
+            # 如果 ComfyUI 共享目录已有完整模型，优先使用
+            if os.path.exists(shared_model) and os.path.getsize(shared_model) > 200 * 1024 * 1024 \
+               and os.path.exists(shared_tags):
+                model_path, tags_path = shared_model, shared_tags
+            else:
+                # 否则下载到 ComfyUI 共享目录
+                model_path, tags_path = shared_model, shared_tags
+
     model_dir = os.path.dirname(model_path) if model_path else MODEL_DIR
     os.makedirs(model_dir, exist_ok=True)
 
