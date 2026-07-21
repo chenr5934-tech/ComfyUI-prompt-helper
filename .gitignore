@@ -1,0 +1,26 @@
+__pycache__
+flagged
+/venv
+/build
+/dist
+.idea
+/dockertest
+.env
+debug.log
+*.bak
+*.backup_*
+pip/
+.verifier_cache/
+scripts/
+*.txt.*
+
+# 大型模型文件（通过脚本下载）
+models/eva02/model.onnx
+*.onnx
+
+# Python 缓存
+*.pyc
+*.pyo
+__pycache__/
+*.egg-info/
+.eggs/

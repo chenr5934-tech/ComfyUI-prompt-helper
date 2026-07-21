@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>sd-webui-prompt-all-in-one [v2-AI+Anima]</title>
+    <link rel="stylesheet" href="./css/main.min.css">
+    <link rel="stylesheet" href="./css/tag-search.css?v=3">
+    <style>
+        /* 标签组面板：Grid 自适应填满宽度 */
+        .group-tags{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))!important;gap:6px!important}
+        .group-tags .tag-item{margin:0!important}
+        /* 角色标签云：Grid 自适应填满宽度 */
+        .cs-tags-cloud{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))!important;gap:7px!important}
+        .cs-tag{margin:0!important}
+        /* ===== 图片反推 styles ===== */
+        .rv-container{max-width:1000px;margin:0 auto;padding:16px 20px;color:var(--ts-text,#ccc)}
+        .rv-title{font-size:1.6em;margin:0 0 4px 0;font-weight:600;color:var(--ts-text,#eee)}
+        .rv-desc{font-size:0.85em;color:var(--ts-text-muted,#888);margin:0 0 20px 0}
+        .rv-upload-zone{border:2px dashed var(--ts-border,#555);border-radius:12px;padding:40px 20px;text-align:center;cursor:pointer;transition:all .2s;background:var(--ts-bg-secondary,#1e1e1e);position:relative}
+        .rv-upload-zone:hover,.rv-upload-zone.drag-over{border-color:var(--ts-accent,#6c5ce7);background:rgba(108,92,231,.06)}
+        .rv-upload-icon{font-size:3em;margin-bottom:10px}
+        .rv-upload-text{font-size:1.1em;font-weight:500;margin-bottom:4px}
+        .rv-upload-hint{font-size:0.78em;color:var(--ts-text-muted,#888)}
+        .rv-upload-input{display:none}
+        .rv-settings{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:12px;padding:10px 14px;background:var(--ts-bg-secondary,#1e1e1e);border-radius:8px}
+        .rv-setting-group{display:flex;align-items:center;gap:6px}
+        .rv-setting-label{font-size:0.82em;color:var(--ts-text-muted,#999);white-space:nowrap}
+        .rv-setting-range{width:100px;accent-color:var(--ts-accent,#6c5ce7)}
+        .rv-setting-val{font-size:0.82em;color:var(--ts-accent,#a29bfe);font-weight:600;min-width:32px}
+        .rv-preview-wrap{margin-top:16px;display:none;text-align:center}
+        .rv-preview-img{max-width:100%;max-height:360px;border-radius:8px;box-shadow:0 2px 16px rgba(0,0,0,.4)}
+        .rv-btn{padding:8px 18px;border:none;border-radius:6px;cursor:pointer;font-size:0.9em;font-weight:500;transition:all .15s}
+        .rv-btn-primary{background:var(--ts-accent,#6c5ce7);color:#fff}
+        .rv-btn-primary:hover{filter:brightness(1.15)}
+        .rv-btn-primary:disabled{opacity:.5;cursor:not-allowed;filter:none}
+        .rv-btn-secondary{background:var(--ts-bg,#3a3a3a);color:var(--ts-text,#ccc);border:1px solid var(--ts-border,#555)}
+        .rv-btn-secondary:hover{background:var(--ts-bg-hover,#4a4a4a)}
+        .rv-btn-accent{background:#27ae60;color:#fff}
+        .rv-btn-accent:hover{filter:brightness(1.15)}
+        .rv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+        .rv-results{margin-top:20px;display:none}
+        .rv-results-textarea{width:100%;min-height:280px;padding:14px;font-size:0.85em;font-family:"SF Mono","Cascadia Code","Fira Code","Consolas",monospace;background:var(--ts-bg,#1e1e1e);color:var(--ts-text,#ddd);border:1px solid var(--ts-border,#555);border-radius:8px;resize:vertical;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+        .rv-results-textarea:focus{outline:none;border-color:var(--ts-accent,#6c5ce7)}
+        .rv-section{margin-bottom:14px}
+        .rv-section-header{font-size:0.95em;font-weight:600;margin-bottom:6px;color:var(--ts-text,#ddd)}
+        .rv-count{font-size:0.78em;color:var(--ts-text-muted,#999);font-weight:400}
+        .rv-tags-cloud{display:flex;flex-wrap:wrap;gap:6px}
+        .rv-tag{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:14px;font-size:0.82em;cursor:pointer;transition:all .15s;background:var(--ts-bg,#2a2a2a);border:1px solid var(--ts-border,#444);color:var(--ts-text,#ccc);user-select:none}
+        .rv-tag:hover{border-color:var(--ts-accent,#6c5ce7)}
+        .rv-tag.selected{background:rgba(108,92,231,.2);border-color:var(--ts-accent,#6c5ce7);color:var(--ts-accent,#a29bfe)}
+        .rv-tag .rv-conf{font-size:0.72em;margin-left:2px}
+        .rv-conf-hi{color:#27ae60}
+        .rv-conf-md{color:#f39c12}
+        .rv-conf-lo{color:#888}
+        .rv-cat-character{border-left:3px solid #e67e22}
+        .rv-cat-background{border-left:3px solid #3498db}
+        .rv-cat-clothing{border-left:3px solid #e91e63}
+        .rv-cat-pose{border-left:3px solid #9b59b6}
+        .rv-cat-expression{border-left:3px solid #f1c40f}
+        .rv-cat-general{border-left:3px solid #95a5a6}
+        .rv-cat-rating{border-left:3px solid #e74c3c}
+        .rv-status{margin-top:8px;font-size:0.82em;color:var(--ts-text-muted,#888)}
+        .rv-status.error{color:#e74c3c}
+        .rv-status.success{color:#27ae60}
+    </style>
+</head>
+<body class="">
+<div id="tab-headers">
+    <div class="tab-header-item" data-tab="tab_txt2img">🔧 提示词操作区</div>
+    <div class="tab-header-item" data-tab="tab_search">🔍 智能搜索</div>
+    <div class="tab-header-item" data-tab="tab_combo">📦 标签组合</div>
+    <div class="tab-header-item" data-tab="tab_ai">🤖 AI 工具</div>
+    <div class="tab-header-item" data-tab="tab_anima">🖼️ 视觉选择器</div>
+    <div class="tab-header-item" data-tab="tab_reverse">🔮 图片反推</div>
+</div>
+<div id="tabs">
+    <div id="tab_txt2img" class="tabitem gradio-tabitem svelte-19hvt5v">
+        <div class="svelte-vt1mxs gap">
+            <div id="txt2img_toprow" class="gradio-row svelte-15lo0d8 compact">
+                <div id="txt2img_prompt_container" class="gradio-column svelte-vt1mxs gap">
+                    <div id="component-5173" class="gradio-row svelte-15lo0d8">
+                        <div id="component-5174" class="gradio-column svelte-vt1mxs gap">
+                            <div id="component-5175" class="gradio-row svelte-15lo0d8">
+                                <div class="form svelte-awbtu4">
+                                    <div id="txt2img_token_counter" class="block gradio-html token-counter svelte-mppz8v padded" title="">
+                                        <div class="wrap center svelte-gjihhp hide"></div>
+                                        <div class="svelte-1ed2p3z">
+                                            <div class="prose gradio-html token-counter svelte-1ybaih5" id="txt2img_token_counter">
+                                                <span class="gr-box gr-text-input">0/0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="txt2img_prompt" class="block gradio-textbox svelte-mppz8v padded">
+                                        <label class="svelte-4xt1ch">
+                                            <span class="svelte-1gfkn6j sr-only hide"></span>
+                                            <textarea data-testid="textbox" class="scroll-hide svelte-4xt1ch autocomplete" placeholder="" rows="3"></textarea>
+                                        </label>
+                                        <my-component></my-component>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="component-5178" class="gradio-row svelte-15lo0d8">
+                        <div id="component-5179" class="gradio-column svelte-vt1mxs gap">
+                            <div id="component-5180" class="gradio-row svelte-15lo0d8">
+                                <div class="form svelte-awbtu4">
+                                    <div id="txt2img_negative_token_counter" class="block gradio-html token-counter svelte-mppz8v padded" title="">
+                                        <div class="wrap center svelte-gjihhp hide"></div>
+                                        <div class="svelte-1ed2p3z">
+                                            <div class="prose gradio-html token-counter svelte-1ybaih5" id="txt2img_negative_token_counter">
+                                                <span class="gr-box gr-text-input">0/0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="txt2img_neg_prompt" class="block gradio-textbox svelte-mppz8v padded">
+                                        <label class="svelte-4xt1ch">
+                                            <span class="svelte-1gfkn6j sr-only hide"></span>
+                                            <textarea data-testid="textbox" class="scroll-hide svelte-4xt1ch autocomplete" placeholder="" rows="3"></textarea>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="txt2img_steps" class="block gradio-slider svelte-mppz8v padded">
+            <div class="wrap default svelte-gjihhp hide"></div>
+            <div class="wrap svelte-jigama">
+                <div class="head svelte-jigama">
+                    <label for="range_id_1">
+                        <span class="svelte-1gfkn6j">Steps</span>
+                    </label>
+                    <input type="number" min="1" max="150" step="1" class="svelte-jigama" value="20">
+                </div>
+            </div>
+            <input type="range" id="range_id_1" name="cowbell" min="1" max="150" step="1" class="svelte-jigama">
+        </div>
+    </div>
+    <div id="tab_img2img" class="tabitem gradio-tabitem svelte-19hvt5v" style="display:none;">
+        <div class="svelte-vt1mxs gap">
+            <div id="img2img_toprow" class="gradio-row svelte-15lo0d8 compact">
+                <div id="img2img_prompt_container" class="gradio-column svelte-vt1mxs gap">
+                    <div id="component-5703" class="gradio-row svelte-15lo0d8">
+                        <div id="component-5704" class="gradio-column svelte-vt1mxs gap">
+                            <div id="component-5705" class="gradio-row svelte-15lo0d8">
+                                <div class="form svelte-awbtu4">
+                                    <div id="img2img_token_counter" class="block gradio-html token-counter svelte-mppz8v padded" title="">
+                                        <div class="wrap center svelte-gjihgp hide"></div>
+                                        <div class="svelte-1ed2p3z">
+                                            <div class="prose gradio-html token-counter svelte-1ybaih5" id="img2img_token_counter">
+                                                <span class="gr-box gr-text-input">0/0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="img2img_prompt" class="block gradio-textbox svelte-mppz8v padded">
+                                        <label class="svelte-4xt1ch">
+                                            <span class="svelte-1gfkn6j sr-only hide"></span>
+                                            <textarea data-testid="textbox" class="scroll-hide svelte-4xt1ch autocomplete" placeholder="" rows="3"></textarea>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="component-5708" class="gradio-row svelte-15lo0d8">
+                        <div id="component-5709" class="gradio-column svelte-vt1mxs gap">
+                            <div id="component-5710" class="gradio-row svelte-15lo0d8">
+                                <div class="form svelte-awbtu4">
+                                    <div id="img2img_negative_token_counter" class="block gradio-html token-counter svelte-mppz8v padded" title="">
+                                        <div class="wrap center svelte-gjihgp hide"></div>
+                                        <div class="svelte-1ed2p3z">
+                                            <div class="prose gradio-html token-counter svelte-1ybaih5" id="img2img_negative_token_counter">
+                                                <span class="gr-box gr-text-input">0/0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="img2img_neg_prompt" class="block gradio-textbox svelte-mppz8v padded">
+                                        <label class="svelte-4xt1ch">
+                                            <span class="svelte-1gfkn6j sr-only hide"></span>
+                                            <textarea data-testid="textbox" class="scroll-hide svelte-4xt1ch autocomplete" placeholder="" rows="3"></textarea>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="img2img_steps" class="block gradio-slider svelte-mppz8v padded">
+            <div class="wrap default svelte-gjihgp hide"></div>
+            <div class="wrap svelte-jigama">
+                <div class="head svelte-jigama">
+                    <label for="range_id_20">
+                        <span class="svelte-1gfkn6j">Steps</span>
+                    </label>
+                    <input type="number" min="1" max="150" step="1" class="svelte-jigama" value="20">
+                </div>
+            </div>
+            <input type="range" id="range_id_20" name="cowbell" min="1" max="150" step="1" class="svelte-jigama">
+        </div>
+    </div>
+
+    <!-- ===== Unified Search Tab ===== -->
+    <div id="tab_search" class="tabitem" style="display:none;">
+        <div class="ts-container">
+            <!-- Search Mode Tabs -->
+            <div class="search-mode-tabs">
+                <button class="search-mode-btn active" data-mode="tag">🏷️ 标签</button>
+                <button class="search-mode-btn" data-mode="character">👤 角色搜索</button>
+            </div>
+
+            <!-- Settings Row -->
+            <div class="search-settings" id="search-settings">
+                <label class="ts-toggle-label">
+                    <input type="checkbox" id="underscore-toggle">
+                    <span class="ts-toggle-slider"></span>
+                    <span class="ts-toggle-text">_ → 空格</span>
+                </label>
+                <label class="ts-toggle-label">
+                    <input type="checkbox" id="comma-space-toggle">
+                    <span class="ts-toggle-slider"></span>
+                    <span class="ts-toggle-text">逗号空格</span>
+                </label>
+                <span class="ts-header-btns">
+                    <button class="ts-header-btn" onclick="exportPrompt()" title="导出当前提示词为txt文件">📥 导出</button>
+                    <button class="ts-header-btn" onclick="saveTemplate();return false;" title="保存当前提示词为模板">💾 模板</button>
+                    <button class="ts-header-btn" onclick="var el=document.getElementById('ts-template-bar');el.style.display=el.style.display==='none'?'block':'none';renderTemplateList();return false;" title="管理模板">📂 模板库</button>
+                </span>
+            </div>
+
+            <!-- Template List -->
+            <div class="ts-template-bar" id="ts-template-bar" style="display:none;">
+                <div class="ts-tpl-header"><span>📋 提示词模板</span><span class="ts-tpl-close" onclick="document.getElementById('ts-template-bar').style.display='none'">✕</span></div>
+                <div id="ts-template-list" class="ts-tpl-list"></div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="ts-search-bar">
+                <div class="ts-search-input-wrap">
+                    <span class="ts-search-icon" id="search-icon">🏷️</span>
+                    <input type="text" id="search-input" placeholder="输入英文搜标签 / 输中文搜翻译..." autocomplete="off" spellcheck="false">
+                    <span class="ts-search-hint" id="search-hint"></span>
+                    <button class="ts-clear-btn" id="search-clear-btn" title="清空">✕</button>
+                </div>
+                <!-- Character mode: additional search inputs -->
+                <div class="ts-search-input-wrap" id="search-input-wrap-series" style="display:none;">
+                    <span class="ts-search-icon">📺</span>
+                    <input type="text" id="search-input-series" placeholder="作品名 / 系列tag（可选）..." autocomplete="off" spellcheck="false">
+                </div>
+                <div class="ts-search-input-wrap" id="search-input-wrap-feature" style="display:none;">
+                    <span class="ts-search-icon">✨</span>
+                    <input type="text" id="search-input-feature" placeholder="特征标签，逗号分隔（可选）..." autocomplete="off" spellcheck="false">
+                </div>
+                <div class="search-options" id="search-options">
+                    <!-- Dynamic options based on mode -->
+                </div>
+            </div>
+
+            <!-- Results Area -->
+            <div class="search-results" id="search-results">
+                <div class="ts-empty-state" id="search-empty-state">
+                    <div class="ts-empty-icon" id="search-empty-icon">🏷️</div>
+                    <div class="ts-empty-text" id="search-empty-text">输入关键词开始搜索<br><small>14万 Danbooru 标签，支持中英双语搜索</small></div>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="search-pagination" id="search-pagination" style="display:none;">
+                <button class="search-page-btn" id="search-prev-page">← 上一页</button>
+                <span class="search-page-info" id="search-page-info">第 1 页 / 共 1 页</span>
+                <button class="search-page-btn" id="search-next-page">下一页 →</button>
+            </div>
+
+            <!-- Status Bar -->
+            <div class="ts-status" id="search-status"></div>
+
+            <!-- Toast -->
+            <div class="ts-toast" id="search-toast" style="display:none;"></div>
+
+            <!-- Back to Top -->
+            <button class="ts-back-to-top" id="search-back-to-top" title="回到顶端">⬆</button>
+        </div>
+    </div>
+
+    <!-- ===== Tag Combo Tab ===== -->
+    <div id="tab_combo" class="tabitem" style="display:none;">
+        <div class="tc-container">
+            <h2 class="tc-title">📦 标签组合管理</h2>
+            <p class="tc-desc">自由组合常用标签，保存后一键复制。支持复制全部或逐个选择。</p>
+
+            <!-- Create Combo -->
+            <div class="tc-create-panel">
+                <div class="tc-create-header">➕ 新建标签组合</div>
+                <div class="tc-create-body">
+                    <div class="tc-field">
+                        <label class="tc-label">组合名称</label>
+                        <input type="text" id="combo-name" class="tc-input" placeholder="给我取个名字，如：日常写实、NSFW场景..." maxlength="50">
+                    </div>
+                    <div class="tc-field">
+                        <label class="tc-label">标签列表 <small>（每行一个标签，或用逗号分隔）</small></label>
+                        <textarea id="combo-tags" class="tc-textarea" placeholder="1girl, solo, blue_sky, detailed
+blush, smile, looking_at_viewer
+...逐行添加标签" rows="5"></textarea>
+                    </div>
+                    <div class="tc-create-actions">
+                        <button id="combo-save-btn" class="tc-btn tc-btn-primary">💾 保存组合</button>
+                        <button id="combo-clear-btn" class="tc-btn tc-btn-secondary">🗑️ 清空</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Import from prompt -->
+            <div class="tc-import-row">
+                <button id="combo-import-btn" class="tc-btn tc-btn-outline">📥 从正向提示词导入</button>
+                <span class="tc-import-hint">读取当前 txt2img 提示词中的标签</span>
+            </div>
+            <div class="tc-import-row" style="margin-top:8px;">
+                <button id="combo-seed-presets-btn" class="tc-btn tc-btn-outline">📦 导入推荐预设</button>
+                <span class="tc-import-hint">添加约 50 个常用标签组合</span>
+                <span style="margin-left:auto;"></span>
+                <button id="combo-reset-presets-btn" class="tc-btn tc-btn-danger tc-btn-sm">🔄 重置为预设</button>
+            </div>
+
+            <!-- Saved Combos -->
+            <div class="tc-saved-header">
+                <span class="tc-saved-title">📋 已保存的组合</span>
+                <span class="tc-saved-count" id="combo-count">0 个</span>
+            </div>
+            <div id="combo-list" class="tc-combo-list">
+                <div class="tc-empty">还没有保存的组合，上方新建一个吧 👆</div>
+            </div>
+
+            <!-- Toast -->
+            <div class="ts-toast" id="combo-toast" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- ===== AI Tools Tab ===== -->
+    <div id="tab_ai" class="tabitem" style="display:none;">
+        <div class="ai-container">
+            <h2 class="ai-title">🤖 AI 工具箱</h2>
+            <p class="ai-desc">随机标签抽取 + 大模型提示词扩写，激发创作灵感</p>
+
+            <!-- ===== Section 0: API Settings ===== -->
+            <div class="ai-section" id="ai-api-settings">
+                <div class="ai-section-header">
+                    <span class="ai-section-icon">🔑</span>
+                    <span class="ai-section-title">API 设置（DeepSeek / OpenAI）</span>
+                </div>
+                <div id="ai-api-body">
+                    <div class="ai-expand-settings">
+                        <div class="ai-setting-group ai-setting-grow">
+                            <label class="ai-label">API Key</label>
+                            <input type="password" id="api-key-input" class="ai-input" placeholder="sk-... 填入你的 DeepSeek 或 OpenAI API Key">
+                        </div>
+                        <div class="ai-setting-group">
+                            <label class="ai-label">API 地址</label>
+                            <input type="text" id="api-base-input" class="ai-input" placeholder="https://api.deepseek.com/v1" value="https://api.deepseek.com/v1">
+                        </div>
+                        <div class="ai-setting-group">
+                            <label class="ai-label">模型</label>
+                            <input type="text" id="api-model-input" class="ai-input" placeholder="模型名称" value="deepseek-chat">
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-top:8px;">
+                        <button id="api-save-btn" class="ai-btn ai-btn-primary">💾 保存设置</button>
+                        <button id="api-test-btn" class="ai-btn ai-btn-secondary">🔍 测试连接</button>
+                        <span id="api-status" style="font-size:12px;color:var(--ts-text-muted);line-height:2.2;"></span>
+                    </div>
+                    <div style="font-size:11px;color:var(--ts-text-muted);margin-top:6px;">
+                        💡 免费注册获取 Key：<a href="https://platform.deepseek.com/" target="_blank" style="color:var(--ts-accent)">platform.deepseek.com</a>
+                    </div>
+
+                    <!-- Danbooru API -->
+                    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--ts-border,#444);">
+                        <div style="font-size:0.9em;font-weight:600;margin-bottom:6px;color:var(--ts-text);">🌐 Danbooru API</div>
+                        <div class="ai-expand-settings">
+                            <div class="ai-setting-group ai-setting-grow">
+                                <label class="ai-label">Username</label>
+                                <input type="text" id="danbooru-user-input" class="ai-input" placeholder="Danbooru 用户名（可选）">
+                            </div>
+                            <div class="ai-setting-group ai-setting-grow">
+                                <label class="ai-label">API Key</label>
+                                <input type="password" id="danbooru-key-input" class="ai-input" placeholder="Danbooru API Key（可选）">
+                            </div>
+                        </div>
+                        <div style="font-size:11px;color:var(--ts-text-muted);margin-top:4px;">
+                            💡 在 <a href="https://danbooru.donmai.us/profile" target="_blank" style="color:var(--ts-accent)">Danbooru Profile</a> 获取 API Key，提升请求频率限制
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Section 1: Random Tag Extraction ===== -->
+            <div class="ai-section">
+                <div class="ai-section-header">
+                    <span class="ai-section-icon">🎲</span>
+                    <span class="ai-section-title">随机标签抽取</span>
+                    <span class="ai-section-badge">14万+ 词库</span>
+                </div>
+
+                <!-- Settings Row -->
+                <div class="ai-rand-settings">
+                    <div class="ai-setting-group">
+                        <label class="ai-label">抽取数量</label>
+                        <div class="ai-range-row">
+                            <input type="range" id="rand-count" min="1" max="100" value="10" step="1">
+                            <span class="ai-range-val" id="rand-count-val">10</span>
+                        </div>
+                    </div>
+                    <div class="ai-setting-group">
+                        <label class="ai-label">精确数量</label>
+                        <input type="number" id="rand-count2" min="1" max="100" value="10" class="ai-input-num">
+                        <span class="ai-range-val" id="rand-count-val2" style="display:none;">10</span>
+                    </div>
+                    <div class="ai-setting-group">
+                        <label class="ai-label">输出语言</label>
+                        <select id="rand-lang" class="ai-select">
+                            <option value="en">英文</option>
+                            <option value="zh">中文</option>
+                            <option value="both">中英对照</option>
+                        </select>
+                    </div>
+                    <div class="ai-setting-group ai-setting-check">
+                        <label class="ai-toggle-label">
+                            <input type="checkbox" id="rand-weighted">
+                            <span class="ai-toggle-slider"></span>
+                            <span class="ai-toggle-text">频率加权</span>
+                        </label>
+                        <span class="ai-hint" title="根据角色标签使用频率加权，热门标签更容易被抽到">ⓘ</span>
+                    </div>
+                    <div class="ai-setting-group ai-setting-check">
+                        <label class="ai-toggle-label">
+                            <input type="checkbox" id="rand-nsfw">
+                            <span class="ai-toggle-slider" style="background:#e74c3c;"></span>
+                            <span class="ai-toggle-text" style="color:#e74c3c;">🔞 NSFW模式</span>
+                        </label>
+                        <span class="ai-hint" title="只抽取成人内容相关标签">ⓘ</span>
+                    </div>
+                    <div class="ai-setting-group">
+                        <label class="ai-label">角色性别</label>
+                        <select id="rand-gender" class="ai-select">
+                            <option value="any">不限</option>
+                            <option value="female">🚺 仅女性 (1girl)</option>
+                            <option value="male">🚹 仅男性 (1boy)</option>
+                            <option value="none">🚫 无角色</option>
+                        </select>
+                    </div>
+                    <div class="ai-setting-group ai-setting-check">
+                        <label class="ai-toggle-label">
+                            <input type="checkbox" id="rand-structured">
+                            <span class="ai-toggle-slider"></span>
+                            <span class="ai-toggle-text">📐 结构化权重</span>
+                        </label>
+                        <span class="ai-hint" title="角色50% / 姿势20% / 服装20% / 背景10%">ⓘ</span>
+                    </div>
+                </div>
+
+                <!-- Import mode toggle -->
+                <div class="ai-rand-info" style="margin-bottom:4px;">
+                    <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ts-text-muted);">
+                        <span>导入模式：</span>
+                        <select id="import-mode" style="padding:2px 6px;border-radius:4px;border:1px solid var(--ts-border);background:var(--ts-bg);color:var(--ts-text);font-size:12px;">
+                            <option value="append">➕ 追加到已有</option>
+                            <option value="overwrite">📝 覆盖已有</option>
+                        </select>
+                    </label>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="ai-rand-actions">
+                    <button id="rand-btn" class="ai-btn ai-btn-primary">🎲 随机抽取</button>
+                    <button id="rand-refresh" class="ai-btn ai-btn-secondary">🔄 换一批</button>
+                    <button class="ai-btn ai-btn-secondary" onclick="window._danbooruRandom()" title="从Danbooru在线获取热门标签">🌐 Danbooru 热门</button>
+                    <button id="rand-copy-all" class="ai-btn ai-btn-secondary">📋 复制全部</button>
+                    <button id="rand-copy-sel" class="ai-btn ai-btn-accent" disabled>📥 导入选中</button>
+                    <button id="rand-clear-sel" class="ai-btn ai-btn-ghost" disabled>清除选择</button>
+                </div>
+                <div class="ai-rand-info">
+                    <span id="rand-selected-info"></span>
+                    <button class="ai-btn ai-btn-sm ai-btn-outline" onclick="window._aiImportToPrompt('random-all')" title="将全部抽取结果追加到 txt2img 正向提示词">📥 全部导入提示词</button>
+                </div>
+
+                <!-- Results -->
+                <div class="ai-rand-results" id="rand-results">
+                    <div class="ai-empty-state">
+                        <div class="ai-empty-icon">🎲</div>
+                        <div class="ai-empty-text">点击「随机抽取」按钮<br><small>从 14万+ Danbooru 标签中随机抽取，发现新灵感</small></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Section 2: LLM Prompt Expansion ===== -->
+            <div class="ai-section">
+                <div class="ai-section-header">
+                    <span class="ai-section-icon">✨</span>
+                    <span class="ai-section-title">AI 提示词扩写</span>
+                    <span class="ai-section-badge">DeepSeek / OpenAI</span>
+                </div>
+
+                <div class="ai-expand-settings">
+                    <div class="ai-setting-group ai-setting-grow">
+                        <label class="ai-label">扩写模式</label>
+                        <select id="expand-mode" class="ai-select">
+                            <option value="expand">🔍 扩充细节 — 自动补充光影、构图、氛围等</option>
+                            <option value="translate_cn2en">🌐 中→英 — 中文描述翻译为英文标签</option>
+                            <option value="translate_en2cn">🌐 英→中 — 英文标签翻译为中文</option>
+                            <option value="variation">🎨 创意变体 — 保持主题，变换风格</option>
+                        </select>
+                    </div>
+                    <div class="ai-setting-group">
+                        <label class="ai-label">风格偏好 <small>（可选）</small></label>
+                        <input type="text" id="expand-style" class="ai-input" placeholder="如：anime, realistic, oil painting...">
+                    </div>
+                    <div class="ai-setting-group">
+                        <label class="ai-label">创意度</label>
+                        <div class="ai-range-row">
+                            <input type="range" id="expand-temp" min="0.1" max="2.0" value="0.8" step="0.1">
+                            <span class="ai-range-val" id="expand-temp-val">0.8</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ai-expand-io">
+                    <div class="ai-expand-input-wrap">
+                        <label class="ai-label ai-label-block">输入提示词</label>
+                        <textarea id="expand-input" class="ai-textarea" placeholder="输入基础提示词，AI 自动补充细节..." rows="4"></textarea>
+                        <div class="ai-expand-input-actions">
+                            <button class="ai-btn ai-btn-sm ai-btn-outline" onclick="window._aiImportToPrompt('expand')" title="将扩写结果追加到 txt2img 正向提示词">📥 结果导入提示词</button>
+                            <select class="ai-import-mode-sel" style="padding:1px 4px;border-radius:4px;border:1px solid var(--ts-border);background:var(--ts-bg);color:var(--ts-text);font-size:11px;margin-left:6px;" onchange="window._promptImportMode=this.value;window._syncImportModeUI()">
+                                <option value="append">➕ 追加</option>
+                                <option value="overwrite">📝 覆盖</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="ai-expand-btn-wrap">
+                        <button id="expand-btn" class="ai-btn ai-btn-primary ai-btn-lg">✨ AI 扩写</button>
+                    </div>
+                    <div class="ai-expand-output-wrap">
+                        <label class="ai-label ai-label-block">扩写结果</label>
+                        <textarea id="expand-output" class="ai-textarea ai-textarea-output" placeholder="扩写结果将显示在这里..." rows="4" readonly></textarea>
+                        <div class="ai-expand-output-actions">
+                            <span id="expand-status"></span>
+                            <button id="expand-copy" class="ai-btn ai-btn-sm ai-btn-secondary" style="display:none;">📋 复制结果</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toast -->
+            <div class="ts-toast" id="ai-toast" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- ===== Anima Visual Selectors Tab ===== -->
+    <div id="tab_anima" class="tabitem" style="display:none;">
+        <div class="anima-container" id="anima-container">
+            <h2 class="anima-title">🖼️ 视觉标签选择器</h2>
+            <p class="anima-desc">画师风格 · 角色图鉴 · 姿态动作 · 背景场景 · 服装搭配</p>
+
+            <!-- Tab Buttons -->
+            <div class="anima-tabs">
+                <button class="anima-tab-btn active" data-tab="artist">🎨 画师</button>
+                <button class="anima-tab-btn" data-tab="character">🎭 角色</button>
+                <button class="anima-tab-btn" data-tab="pose">💃 姿态</button>
+                <button class="anima-tab-btn" data-tab="background">🖼️ 背景</button>
+                <button class="anima-tab-btn" data-tab="clothing">👗 服装</button>
+            </div>
+
+            <!-- Controls -->
+            <div class="anima-controls">
+                <select id="anima-category" class="anima-select">
+                    <option value="all">📂 全部分类</option>
+                </select>
+                <button id="anima-fav-btn" class="anima-btn anima-btn-fav" title="查看收藏夹">★ 收藏夹</button>
+                <div class="anima-search-wrap">
+                    <span class="anima-search-icon">🔍</span>
+                    <input type="text" id="anima-search" class="anima-input" placeholder="搜索标签..." autocomplete="off">
+                </div>
+                <button id="anima-copy-all" class="anima-btn anima-btn-secondary">📋 复制全部</button>
+            </div>
+
+            <!-- Selected Bar -->
+            <div class="anima-selected-bar" id="anima-selected-bar" style="display:none;">
+                <span class="anima-selected-label">已选 <span id="anima-selected-count">0</span> 个:</span>
+                <div class="anima-selected-tags" id="anima-selected-tags"></div>
+                <div class="anima-selected-actions">
+                    <button id="anima-copy-sel" class="anima-btn anima-btn-accent" disabled>📋 复制选中</button>
+                    <select id="anima-format" class="anima-select" style="width:auto;font-size:0.8em;" title="选择导入格式">
+                        <option value="sdxl">SDXL 格式</option>
+                        <option value="anima">Anima 格式</option>
+                    </select>
+                    <button id="anima-import" class="anima-btn anima-btn-primary" disabled>📥 导入提示词</button>
+                    <button id="anima-clear-sel" class="anima-btn anima-btn-ghost" disabled>清除</button>
+                </div>
+            </div>
+
+            <!-- Loading -->
+            <div id="anima-loading" class="anima-loading" style="display:none;">⏳ 加载数据中...</div>
+
+            <!-- Gallery -->
+            <div class="anima-gallery" id="anima-gallery">
+                <div class="anima-empty">📭 点击上方标签页开始浏览</div>
+            </div>
+
+            <!-- Toast -->
+            <div class="ts-toast" id="anima-toast" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- ===== Image Reverse Prompt Tab ===== -->
+    <div id="tab_reverse" class="tabitem" style="display:none;">
+        <div class="rv-container">
+            <h2 class="rv-title">🔮 图片提示词反推</h2>
+            <p class="rv-desc">上传一张图片，AI 自动分析并生成对应的 Danbooru 标签。模型：EVA02 Large Tagger v3</p>
+            <div class="rv-upload-zone" id="rv-upload-zone">
+                <div class="rv-upload-icon">🖼️</div>
+                <div class="rv-upload-text">点击上传图片 或 拖拽到此处</div>
+                <div class="rv-upload-hint">支持 PNG / JPEG / WebP / GIF / BMP，最大 20MB</div>
+                <input type="file" id="rv-file-input" class="rv-upload-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
+            </div>
+            <div class="rv-settings">
+                <div class="rv-setting-group">
+                    <span class="rv-setting-label">通用阈值</span>
+                    <input type="range" id="rv-thresh" class="rv-setting-range" value="0.35" min="0.0" max="1.0" step="0.01">
+                    <span class="rv-setting-val" id="rv-thresh-val">0.35</span>
+                </div>
+                <div class="rv-setting-group">
+                    <span class="rv-setting-label">角色阈值</span>
+                    <input type="range" id="rv-char-thresh" class="rv-setting-range" value="0.85" min="0.0" max="1.0" step="0.01">
+                    <span class="rv-setting-val" id="rv-char-thresh-val">0.85</span>
+                </div>
+                <div class="rv-setting-group">
+                    <span class="rv-setting-label">模型状态</span>
+                    <span id="rv-model-status" style="font-size:0.82em;color:var(--ts-text-muted);">检查中...</span>
+                </div>
+            </div>
+            <div class="rv-preview-wrap" id="rv-preview-wrap">
+                <img id="rv-preview-img" class="rv-preview-img" alt="Preview">
+            </div>
+            <div class="rv-actions">
+                <button id="rv-analyze-btn" class="rv-btn rv-btn-primary" disabled>🔍 分析图片</button>
+                <button id="rv-clear-btn" class="rv-btn rv-btn-secondary" style="display:none;">🗑️ 清除</button>
+                <button id="rv-import-btn" class="rv-btn rv-btn-accent" style="display:none;">📥 导入全部到提示词</button>
+                <select id="rv-import-mode" style="padding:2px 6px;border-radius:4px;border:1px solid var(--ts-border);background:var(--ts-bg);color:var(--ts-text);font-size:12px;margin-left:6px;" onchange="window._promptImportMode=this.value;window._syncImportModeUI()">
+                    <option value="append">➕ 追加</option>
+                    <option value="overwrite">📝 覆盖</option>
+                </select>
+                <button id="rv-copy-btn" class="rv-btn rv-btn-secondary" style="display:none;">📋 复制全部标签</button>
+            </div>
+            <div class="rv-status" id="rv-status"></div>
+            <div class="rv-results" id="rv-results">
+                <textarea id="rv-results-textarea" class="rv-results-textarea" readonly rows="16" placeholder="分析结果将显示在这里..."></textarea>
+            </div>
+            <div class="ts-toast" id="rv-toast" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+<div id="txt2img_checkpoints_cards">
+    <div class="card"></div>
+</div>
+
+<script>
+    const APP_MODE = true
+    let UiLoaded = []
+    let embeddings = []
+    let loras = []
+    let opts = {}
+
+    function selectCheckpoint(name) {
+        var time = Math.floor(Math.random() * 2000 + 3000)
+        setTimeout(function() {
+            opts.sd_model_checkpoint = name
+        }, time)
+    }
+
+    function onUiLoaded(callback) {
+        UiLoaded.push(callback)
+    }
+
+    window.onload = function() {
+        UiLoaded.forEach(function(callback) {
+            callback()
+        })
+    }
+</script>
+<script>
+// Danbooru 在线随机标签
+window._danbooruRandom = function() {
+    var c = document.getElementById('rand-count');
+    var n = c ? parseInt(c.value) || 10 : 10;
+    var el = document.getElementById('rand-results');
+    if (el) el.textContent = '🌐 正在从 Danbooru 获取热门标签...';
+    var dbCfg = {};
+    try { dbCfg = JSON.parse(localStorage.getItem('ts_danbooru_config') || '{}'); } catch(e) {}
+    var body = JSON.stringify({count: n, user: dbCfg.user || '', key: dbCfg.key || ''});
+    fetch('/api/danbooru/random', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: body })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.error) { if (el) el.textContent = '❌ ' + d.error; return; }
+            randomResults = (d.results || []).map(function(t) { return {en: t.en, zh: '', count: t.count}; });
+            randomSelected = {};
+            if (typeof renderRandomResults === 'function') renderRandomResults();
+        })
+        .catch(function() { if (el) el.textContent = '❌ 网络错误'; });
+};
+</script>
+<script src="./js/jquery-3.7.1.min.js"></script>
+<script src="./js/main.js"></script>
+<script src="./js/unified-search.js"></script>
+<script src="./js/combo-manager.js"></script>
+<script src="./js/autocomplete.js"></script>
+<script src="./js/ai-tools.js"></script>
+<script src="./js/anima-selectors.js"></script>
+<script src="./js/reverse-prompt.js"></script>
+<!-- Preload character data (largest, needed first) -->
+<script src="./data/character_data.js"></script>
+<script src="/sd-webui-prompt-all-in-one-js"></script>
+
+<!-- ===== Live Prompt Sync to ComfyUI ===== -->
+<style>
+.pai-sync-btn {
+    position:fixed;bottom:24px;right:24px;z-index:9999;
+    padding:10px 20px;background:#6c5ce7;color:#fff;border:none;
+    border-radius:24px;cursor:pointer;font-size:14px;font-weight:600;
+    box-shadow:0 4px 16px rgba(108,92,231,.45);
+    transition:all .2s;display:flex;align-items:center;gap:6px;
+}
+.pai-sync-btn:hover {background:#7c6cf7;transform:translateY(-2px);box-shadow:0 6px 20px rgba(108,92,231,.55);}
+.pai-sync-btn:active {transform:translateY(0);}
+.pai-sync-btn.sent {background:#27ae60;box-shadow:0 4px 16px rgba(39,174,96,.45);}
+.pai-sync-toast {
+    position:fixed;top:16px;right:16px;z-index:99999;
+    padding:10px 18px;background:#333;color:#fff;border-radius:8px;
+    font-size:13px;opacity:0;transform:translateY(-10px);
+    transition:all .25s;pointer-events:none;
+}
+.pai-sync-toast.show {opacity:1;transform:translateY(0);}
+/* Return button */
+.pai-return-btn {
+    position:fixed;top:20px;left:20px;z-index:99998;
+    width:42px;height:42px;border-radius:50%;border:none;
+    background:#6c5ce7;color:#fff;font-size:18px;cursor:grab;
+    box-shadow:0 4px 16px rgba(108,92,231,.5);
+    display:flex;align-items:center;justify-content:center;
+    user-select:none;
+}
+.pai-return-btn:hover {box-shadow:0 6px 20px rgba(108,92,231,.6);}
+</style>
+<button class="pai-return-btn" id="pai-return-btn" title="返回 ComfyUI (Ctrl+Alt)">🔙</button>
+<button class="pai-sync-btn" id="pai-sync-btn" title="将当前提示词推送到 ComfyUI 节点">
+    📤 推送到 ComfyUI
+</button>
+<div class="pai-sync-toast" id="pai-sync-toast"></div>
+<script>
+(function() {
+    var btn = document.getElementById('pai-sync-btn');
+    var toast = document.getElementById('pai-sync-toast');
+    var lastSent = { pos: '', neg: '' };
+
+    function showToast(msg, ok) {
+        toast.textContent = msg;
+        toast.className = 'pai-sync-toast show';
+        if (ok) toast.style.background = '#27ae60';
+        else toast.style.background = '#e74c3c';
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function() { toast.className = 'pai-sync-toast'; }, 2500);
+    }
+
+    function getPrompts() {
+        var posTA = document.querySelector('#txt2img_prompt textarea');
+        var negTA = document.querySelector('#txt2img_neg_prompt textarea');
+        return {
+            positive: posTA ? posTA.value : '',
+            negative: negTA ? negTA.value : ''
+        };
+    }
+
+    function sendToComfyUI() {
+        var p = getPrompts();
+        fetch('/api/live-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ positive: p.positive, negative: p.negative })
+        }).then(function(r) { return r.json(); })
+          .then(function(d) {
+              if (d.status === 'ok') {
+                  lastSent = p;
+                  btn.classList.add('sent');
+                  btn.textContent = '✅ 已推送';
+                  showToast('已推送到 ComfyUI ✓', true);
+                  setTimeout(function() {
+                      btn.classList.remove('sent');
+                      btn.textContent = '📤 推送到 ComfyUI';
+                  }, 1500);
+              }
+          }).catch(function() {
+              showToast('推送失败，请确认 API 服务已启动', false);
+          });
+    }
+
+    btn.addEventListener('click', sendToComfyUI);
+
+    // 自动同步：每 3 秒检测变化并推送
+    setInterval(function() {
+        var p = getPrompts();
+        if (p.positive !== lastSent.pos || p.negative !== lastSent.neg) {
+            console.log('[LiveSync] Pushing prompt: pos=' +
+                (p.positive ? p.positive.substring(0, 50) + '...' : '(empty)') +
+                ' neg=' + (p.negative ? p.negative.substring(0, 50) + '...' : '(empty)'));
+            fetch('/api/live-prompt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ positive: p.positive, negative: p.negative })
+            }).then(function(r) { return r.json(); })
+              .then(function(d) {
+                  if (d.status === 'ok') {
+                      lastSent = p;
+                      console.log('[LiveSync] Push OK at ' + new Date().toLocaleTimeString());
+                  }
+              }).catch(function(e) {
+                  console.error('[LiveSync] Push FAILED:', e);
+              });
+        }
+    }, 3000);
+
+    console.log('[LiveSync] Editor <-> ComfyUI sync ready (auto-push every 3s)');
+
+    // ===== Return to ComfyUI (button + Ctrl+Alt) =====
+    (function() {
+        var retBtn = document.getElementById('pai-return-btn');
+        if (!retBtn) return;
+
+        function goBack() {
+            if (window.opener && !window.opener.closed) {
+                window.opener.focus();
+            }
+            // 不关闭窗口，编辑内容不丢失
+        }
+
+        // 拖拽
+        var drag = null;
+        retBtn.addEventListener('mousedown', function(e) {
+            if (e.button !== 0) return;
+            drag = { sx: e.clientX - retBtn.offsetLeft, sy: e.clientY - retBtn.offsetTop };
+            retBtn.style.transition = 'none';
+            e.preventDefault();
+        });
+        window.addEventListener('mousemove', function(e) {
+            if (!drag) return;
+            var x = Math.max(0, Math.min(e.clientX - drag.sx, window.innerWidth - 42));
+            var y = Math.max(0, Math.min(e.clientY - drag.sy, window.innerHeight - 42));
+            retBtn.style.left = x + 'px';
+            retBtn.style.top = y + 'px';
+        });
+        window.addEventListener('mouseup', function() { drag = null; });
+
+        // 点击
+        var cx = 0, cy = 0;
+        retBtn.addEventListener('mousedown', function(e) { cx = e.clientX; cy = e.clientY; });
+        retBtn.addEventListener('mouseup', function(e) {
+            if (Math.abs(e.clientX - cx) < 5 && Math.abs(e.clientY - cy) < 5) goBack();
+        });
+
+        // 快捷键
+        window.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.altKey && !e.repeat) {
+                var t = e.target.tagName;
+                if (t === 'INPUT' || t === 'TEXTAREA' || e.target.isContentEditable) return;
+                e.preventDefault();
+                goBack();
+            }
+        });
+    })();
+})();
+
+// ===== postMessage Bridge: ComfyUI 内嵌模式 =====
+(function() {
+    var isEmbedded = (new URLSearchParams(window.location.search)).get('embedded') === '1';
+    if (!isEmbedded) return;
+    
+    console.log('[PaiBridge] Embedded mode detected, setting up postMessage bridge');
+    
+    // 隐藏独立模式的按钮（内嵌模式不需要）
+    var returnBtn = document.getElementById('pai-return-btn');
+    var syncBtn = document.getElementById('pai-sync-btn');
+    if (returnBtn) returnBtn.style.display = 'none';
+    if (syncBtn) syncBtn.style.display = 'none';
+    
+    var _lastSent = { pos: '', neg: '' };
+    
+    function getExpectedOrigins() {
+        // 允许的 API 服务器来源
+        return [
+            'http://127.0.0.1:17861', 'http://localhost:17861',
+            'http://127.0.0.1:17860', 'http://localhost:17860'
+        ];
+    }
+    
+    var _allowedOrigins = getExpectedOrigins();
+    
+    function getPrompts() {
+        var posTA = document.querySelector('#txt2img_prompt textarea');
+        var negTA = document.querySelector('#txt2img_neg_prompt textarea');
+        return {
+            positive: posTA ? posTA.value : '',
+            negative: negTA ? negTA.value : ''
+        };
+    }
+    
+    function sendToParent(data) {
+        if (window.parent && window.parent !== window) {
+            // 使用当前页面的 origin 作为目标，而非通配符
+            window.parent.postMessage(data, window.location.origin);
+        }
+    }
+    
+    // 接收来自 ComfyUI 的消息
+    window.addEventListener('message', function(event) {
+        var data = event.data;
+        if (!data || !data.type) return;
+        
+        // 验证消息来源
+        if (_allowedOrigins.indexOf(event.origin) === -1) {
+            // 也允许同源消息 (ComfyUI 和 API 可能同端口)
+            if (event.origin !== window.location.origin) return;
+        }
+        
+        if (data.type === 'pai_set_prompt') {
+            // 设置提示词文本
+            var posTA = document.querySelector('#txt2img_prompt textarea');
+            var negTA = document.querySelector('#txt2img_neg_prompt textarea');
+            if (posTA && data.positive !== undefined) {
+                posTA.value = data.positive;
+                // 触发 input 事件通知其他脚本
+                posTA.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (negTA && data.negative !== undefined) {
+                negTA.value = data.negative;
+                negTA.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            _lastSent = { pos: data.positive || '', neg: data.negative || '' };
+        }
+    });
+    
+    // 页面加载完成，通知父窗口
+    window.addEventListener('load', function() {
+        setTimeout(function() {
+            sendToParent({ type: 'pai_ready' });
+            console.log('[PaiBridge] Ready signal sent to parent');
+        }, 500);
+    });
+    
+    // 自动同步：提示词变化时发送到父窗口（替代 HTTP 轮询）
+    setInterval(function() {
+        var p = getPrompts();
+        if (p.positive !== _lastSent.pos || p.negative !== _lastSent.neg) {
+            _lastSent = p;
+            sendToParent({
+                type: 'pai_update_prompt',
+                positive: p.positive,
+                negative: p.negative
+            });
+        }
+    }, 800);
+    
+    console.log('[PaiBridge] postMessage bridge ready');
+})();
+</script>
+</body>
+</html>

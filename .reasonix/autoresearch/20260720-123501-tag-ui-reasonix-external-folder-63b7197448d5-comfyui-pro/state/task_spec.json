@@ -1,0 +1,25 @@
+{
+  "task_id": "20260720-123501-tag-ui-reasonix-external-folder-63b7197448d5-comfyui-pro",
+  "goal": "好的，问题依旧是那个问题，仍然存在提示词操作区的tag均消失，UI变白色。能不能彻底解决 @__reasonix_external_folder/63b7197448d5/ComfyUI-prompt-helper-2.0.1/",
+  "scope": null,
+  "non_goals": null,
+  "allowed_operations": {
+    "write": true,
+    "network": false,
+    "publish": false
+  },
+  "success_criteria": [
+    {
+      "id": "objective_evidence",
+      "description": "The goal outcome is supported by direct evidence, such as inspected code, reproduced behavior, source material, or concrete findings.",
+      "required": true,
+      "evidence_ids": null
+    },
+    {
+      "id": "verification",
+      "description": "The result has relevant verification evidence, such as tests, commands, benchmarks, manual checks, or a documented reason why verification is not applicable.",
+      "required": true,
+      "evidence_ids": null
+    }
+  ]
+}
